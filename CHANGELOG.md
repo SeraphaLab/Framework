@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.2.0](https://github.com/SeraphaLab/Framework/compare/2.1.0...2.2.0) (2026-12-14)
+
+
+### Features
+
+* **middleware:** adopt PSR-15 style signature and add redirect helper ([43dc7cf](https://github.com/SeraphaLab/Framework/commit/43dc7cfee4bf12d145718d446415fbd4f213f907))
+
 ## [2.1.0](https://github.com/SeraphaLab/Framework/compare/2.0.0...2.1.0) (2026-12-14)
 
 
