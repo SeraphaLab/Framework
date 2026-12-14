@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.0](https://github.com/SeraphaLab/Framework/compare/2.0.0...2.1.0) (2026-12-14)
+
+
+### Features
+
+* **routing:** generate redirect URLs and bind typed route parameters ([5162b0d](https://github.com/SeraphaLab/Framework/commit/5162b0d383d329a3d2500235d47895d1a6149ef9))
+
 ## [2.0.0](https://github.com/SeraphaLab/Framework/compare/1.3.0...2.0.0) (2026-12-14)
 
 
