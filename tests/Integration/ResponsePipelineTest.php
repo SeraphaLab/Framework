@@ -13,25 +13,60 @@ use Serapha\Routing\Request;
 use Serapha\Routing\Response;
 use Serapha\Routing\ResponseEmitter;
 use Serapha\Routing\Route;
+use Serapha\Routing\UrlGenerator;
 use Serapha\Tests\Support\FakeHttpOutput;
 
 final class ResponsePipelineTest extends TestCase
 {
     public function testRedirectingMiddlewareSkipsDownstreamHandler(): void
     {
+        $_SERVER['SCRIPT_NAME'] = '/index.php';
+        $_SERVER['REQUEST_URI'] = '/?/user/create';
         $middleware = new RedirectingMiddleware();
         $downstreamCalled = false;
-        $handler = new Handler(static function (Request $request, Response $response) use (&$downstreamCalled): Response {
+        $handler = new Handler(static function (Request $request) use (&$downstreamCalled): Response {
             $downstreamCalled = true;
 
-            return $response;
+            return new Response();
         });
 
-        $response = $middleware->process(new Request(), new Response(), $handler);
+        $response = $middleware->process(new Request(), $handler);
 
         self::assertFalse($downstreamCalled);
         self::assertSame(302, $response->getStatusCode());
-        self::assertSame('/login', $response->getHeaderLine('Location'));
+        self::assertSame(UrlGenerator::to('/login'), $response->getHeaderLine('Location'));
+    }
+
+    public function testMiddlewareRedirectRespectsRoutingModeAndStatus(): void
+    {
+        $_SERVER['SCRIPT_NAME'] = '/Serapha/public/index.php';
+        $handler = new Handler(static fn(Request $request): Response => new Response());
+
+        $_SERVER['REQUEST_URI'] = '/Serapha/public/?/user/create';
+        $response = (new RedirectingMiddleware())->process(new Request(), $handler);
+        self::assertSame('/Serapha/public/?/login', $response->getHeaderLine('Location'));
+
+        $_SERVER['REQUEST_URI'] = '/Serapha/public/user/create';
+        $response = (new RedirectingMiddleware('/x', 303))->process(new Request(), $handler);
+        self::assertSame(303, $response->getStatusCode());
+        self::assertSame('/Serapha/public/x', $response->getHeaderLine('Location'));
+    }
+
+    public function testPassThroughMiddlewareReturnsControllerResponseUnchanged(): void
+    {
+        $_SERVER['REQUEST_METHOD'] = 'GET';
+        $_SERVER['SCRIPT_NAME'] = '/index.php';
+        $_SERVER['REQUEST_URI'] = '/pass-through';
+        Route::get('/pass-through', [
+            'uses' => static fn(): Response => (new Response(201))->withHeader('X-Source', 'controller'),
+            'middleware' => [PassThroughMiddleware::class],
+        ]);
+        $output = new FakeHttpOutput();
+
+        Route::dispatch(new Container(), new ResponseEmitter($output));
+
+        self::assertSame(201, $output->statusCode);
+        self::assertContains(['X-Source: controller', false], $output->headers);
     }
 
     public function testEmitterReceivesControllerStyleRedirectResponse(): void
@@ -154,8 +189,20 @@ final class ResponsePipelineTest extends TestCase
 
 final class RedirectingMiddleware extends Middleware
 {
-    public function process(Request $request, Response $response, Handler $handler): Response
+    public function __construct(private string $path = '/login', private int $status = 302)
     {
-        return $response->withRedirect('/login');
+    }
+
+    public function process(Request $request, Handler $handler): Response
+    {
+        return $this->redirect($this->path, $this->status);
+    }
+}
+
+final class PassThroughMiddleware extends Middleware
+{
+    public function process(Request $request, Handler $handler): Response
+    {
+        return $handler->handle($request);
     }
 }

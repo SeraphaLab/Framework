@@ -6,18 +6,18 @@ namespace Serapha\Middleware;
 use Serapha\Routing\Response;
 use Serapha\Routing\Request;
 use Serapha\Routing\Handler;
+use Serapha\Routing\UrlGenerator;
 
 abstract class Middleware
 {
     /**
-     * Process the request and response.
+     * Process the request and delegate to the next handler.
      *
      * @param Request $request
-     * @param Response $response
      * @param Handler $handler
      * @return Response
      */
-    abstract public function process(Request $request, Response $response, Handler $handler): Response;
+    abstract public function process(Request $request, Handler $handler): Response;
 
     /**
      * Create a new response with the given status code and body.
@@ -33,6 +33,18 @@ abstract class Middleware
         $response->getBody()->write($body);
 
         return $response;
+    }
+
+    /**
+     * Create a redirect response to the given application path or absolute URL.
+     *
+     * @param string $path
+     * @param int $status
+     * @return Response
+     */
+    protected function redirect(string $path, int $status = 302): Response
+    {
+        return (new Response())->withRedirect(UrlGenerator::to($path), $status);
     }
 
     /**

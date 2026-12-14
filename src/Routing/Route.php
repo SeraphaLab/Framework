@@ -160,10 +160,9 @@ final class Route
 
         if ($controller !== null) {
             $request = new Request();
-            $response = new Response();
 
             try {
-                $response = self::processMiddleware($container, $middleware, $request, $response, function (Request $request, Response $response) use ($controller, $params): Response {
+                $response = self::processMiddleware($container, $middleware, $request, function (Request $request) use ($controller, $params): Response {
                     return self::invokeController($controller, $params);
                 });
             } catch (RouteParameterException) {
@@ -284,16 +283,15 @@ final class Route
         throw new RoutingException($source.' must return a Response, string or array.');
     }
 
-    private static function processMiddleware(Container $container, array $middleware, Request $request, Response $response, callable $next): Response
+    private static function processMiddleware(Container $container, array $middleware, Request $request, callable $next): Response
     {
         foreach (array_reverse($middleware) as $mwClass) {
-            $next = function ($req, $res) use ($container, $mwClass, $next) {
-                $middlewareInstance = $container->get($mwClass);
-                return $middlewareInstance->process($req, $res, new Handler($next));
+            $next = function (Request $req) use ($container, $mwClass, $next): Response {
+                return $container->get($mwClass)->process($req, new Handler($next));
             };
         }
 
-        return $next($request, $response);
+        return $next($request);
     }
 
     private static function buildPattern(string $routeUri, array $wheres): string

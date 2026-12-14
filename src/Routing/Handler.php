@@ -6,7 +6,7 @@ namespace Serapha\Routing;
 class Handler
 {
     /**
-     * @var callable(Request, Response): Response
+     * @var callable(Request): Response
      */
     private $callback;
 
@@ -15,8 +15,8 @@ class Handler
         $this->callback = $callback;
     }
 
-    public function handle(Request $request, Response $response): Response
+    public function handle(Request $request): Response
     {
-        return call_user_func($this->callback, $request, $response);
+        return call_user_func($this->callback, $request);
     }
 }
