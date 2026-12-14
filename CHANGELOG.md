@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.0](https://github.com/SeraphaLab/Framework/compare/1.3.0...2.0.0) (2026-12-14)
+
+
+### ⚠ BREAKING CHANGES
+
+* **routing:** Template::render() returns string instead of void and throws carry0987\Template\Exception\TemplateException when a template is missing. Controllers must return Response, string or array.
+
+### Features
+
+* **routing:** normalize action results and return rendered templates ([5eaece3](https://github.com/SeraphaLab/Framework/commit/5eaece3c49395f2d5182f5ce9157cf1bf5e87d58))
+
 ## [1.3.0](https://github.com/SeraphaLab/Framework/compare/1.2.15...1.3.0) (2026-10-02)
 
 
