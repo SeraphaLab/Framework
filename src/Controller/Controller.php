@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Serapha\Controller;
 
 use Serapha\Routing\Response;
+use Serapha\Routing\UrlGenerator;
 use Serapha\Template\Template;
 use carry0987\Sanite\Sanite;
 use carry0987\I18n\I18n;
@@ -31,6 +32,6 @@ abstract class Controller
 
     protected function redirect(string $uri, int $status = 302): Response
     {
-        return (new Response())->withRedirect($uri, $status);
+        return (new Response())->withRedirect(UrlGenerator::to($uri), $status);
     }
 }

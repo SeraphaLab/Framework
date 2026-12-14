@@ -6,6 +6,7 @@ namespace Serapha\Tests\Integration;
 use PHPUnit\Framework\TestCase;
 use Serapha\Controller\ControllerDispatcher;
 use Serapha\Core\Container;
+use Serapha\Exception\RoutingException;
 use Serapha\Routing\Response;
 
 final class ControllerDispatcherTest extends TestCase
@@ -17,6 +18,25 @@ final class ControllerDispatcherTest extends TestCase
         $result = $dispatcher->dispatch(ControllerDispatchChild::class, 'show', ['ok']);
 
         self::assertSame('base:ready-child:ready-ok', (string) $result->getBody());
+    }
+
+    public function testDispatchConvertsRouteParametersToDeclaredTypes(): void
+    {
+        $dispatcher = new ControllerDispatcher(new Container());
+
+        $result = $dispatcher->dispatch(ControllerDispatchChild::class, 'item', ['5']);
+
+        self::assertSame(5, $result);
+    }
+
+    public function testDispatchRejectsMissingAction(): void
+    {
+        $dispatcher = new ControllerDispatcher(new Container());
+
+        $this->expectException(RoutingException::class);
+        $this->expectExceptionMessage('Action '.ControllerDispatchChild::class.'::missing not found.');
+
+        $dispatcher->dispatch(ControllerDispatchChild::class, 'missing', []);
     }
 }
 
@@ -37,6 +57,11 @@ final class ControllerDispatchChild extends ControllerDispatchBase
     public function __construct(ControllerDispatchChildDependency $dependency)
     {
         $this->childReady = $this->baseReady && $dependency instanceof ControllerDispatchChildDependency;
+    }
+
+    public function item(int $id): int
+    {
+        return $id;
     }
 
     public function show(string $value): Response

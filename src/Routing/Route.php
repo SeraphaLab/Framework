@@ -5,10 +5,12 @@ namespace Serapha\Routing;
 
 use Serapha\Core\Container;
 use Serapha\Controller\ControllerDispatcher;
+use Serapha\Exception\RouteParameterException;
 use Serapha\Exception\RoutingException;
 use Serapha\Utils\Utils;
 use carry0987\I18n\I18n;
 use Closure;
+use ReflectionFunction;
 
 final class Route
 {
@@ -160,9 +162,13 @@ final class Route
             $request = new Request();
             $response = new Response();
 
-            $response = self::processMiddleware($container, $middleware, $request, $response, function (Request $request, Response $response) use ($controller, $params): Response {
-                return self::invokeController($controller, $params);
-            });
+            try {
+                $response = self::processMiddleware($container, $middleware, $request, $response, function (Request $request, Response $response) use ($controller, $params): Response {
+                    return self::invokeController($controller, $params);
+                });
+            } catch (RouteParameterException) {
+                $response = self::notFound($container->get(I18n::class));
+            }
 
             $emitter->emit($response);
         } else {
@@ -208,7 +214,7 @@ final class Route
                     return [
                         $routeInfo['controller'],
                         $routeInfo['middleware'],
-                        array_filter($matches) // Remove empty matches for optional params
+                        array_filter($matches, static fn($value) => $value !== '') // Remove empty matches for optional params
                     ];
                 }
             }
@@ -239,7 +245,9 @@ final class Route
     private static function invokeController(string|array|callable $controller, array $params): Response
     {
         if ($controller instanceof Closure) {
-            return self::normalizeResult(call_user_func_array($controller, $params), 'Route closure');
+            $arguments = RouteParameterResolver::resolve(new ReflectionFunction($controller), $params);
+
+            return self::normalizeResult($controller(...$arguments), 'Route closure');
         }
 
         [$controllerName, $action] = self::parseController($controller);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Serapha\Tests\Integration;
 
 use PHPUnit\Framework\TestCase;
+use carry0987\I18n\I18n;
 use Serapha\Core\Container;
 use Serapha\Exception\RoutingException;
 use Serapha\Middleware\Middleware;
@@ -80,6 +81,45 @@ final class ResponsePipelineTest extends TestCase
         self::assertSame(200, $output->statusCode);
         self::assertContains(['Content-Type: application/json', false], $output->headers);
         self::assertSame('{"ok":true}', $output->body);
+    }
+
+    public function testRouteBindsTypedParametersIncludingZero(): void
+    {
+        $_SERVER['REQUEST_METHOD'] = 'GET';
+        $_SERVER['SCRIPT_NAME'] = '/index.php';
+        Route::get('/typed-user/{id}', static fn(int $id): array => ['id' => $id]);
+
+        $_SERVER['REQUEST_URI'] = '/typed-user/0';
+        $output = new FakeHttpOutput();
+        Route::dispatch(new Container(), new ResponseEmitter($output));
+
+        self::assertSame(200, $output->statusCode);
+        self::assertSame('{"id":0}', $output->body);
+    }
+
+    public function testRouteReturnsNotFoundForUnconvertibleParameter(): void
+    {
+        $_SERVER['REQUEST_METHOD'] = 'GET';
+        $_SERVER['SCRIPT_NAME'] = '/index.php';
+        $_SERVER['REQUEST_URI'] = '/typed-item/abc';
+        Route::get('/typed-item/{id}', static fn(int $id): array => ['id' => $id]);
+        $container = new Container();
+        $container->bind(I18n::class, static fn(): I18n => new class extends I18n {
+            public function __construct()
+            {
+            }
+
+            public function fetch(string $key, ?array $param = null): ?string
+            {
+                return 'not found';
+            }
+        });
+        $output = new FakeHttpOutput();
+
+        Route::dispatch($container, new ResponseEmitter($output));
+
+        self::assertSame(404, $output->statusCode);
+        self::assertSame('not found', $output->body);
     }
 
     public function testRouteRejectsUnsupportedResult(): void
