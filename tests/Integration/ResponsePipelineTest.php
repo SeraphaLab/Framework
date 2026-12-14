@@ -5,6 +5,7 @@ namespace Serapha\Tests\Integration;
 
 use PHPUnit\Framework\TestCase;
 use Serapha\Core\Container;
+use Serapha\Exception\RoutingException;
 use Serapha\Middleware\Middleware;
 use Serapha\Routing\Handler;
 use Serapha\Routing\Request;
@@ -57,6 +58,42 @@ final class ResponsePipelineTest extends TestCase
 
         self::assertSame(302, $output->statusCode);
         self::assertSame([['Location: /dashboard', false]], $output->headers);
+    }
+
+    public function testRouteNormalizesStringAndArrayResults(): void
+    {
+        $_SERVER['REQUEST_METHOD'] = 'GET';
+        $_SERVER['SCRIPT_NAME'] = '/index.php';
+        Route::get('/normalize-string/{name}', static fn(string $name): string => 'Hello '.$name);
+        Route::get('/normalize-array', static fn(): array => ['ok' => true]);
+
+        $_SERVER['REQUEST_URI'] = '/normalize-string/World';
+        $output = new FakeHttpOutput();
+        Route::dispatch(new Container(), new ResponseEmitter($output));
+        self::assertSame(200, $output->statusCode);
+        self::assertContains(['Content-Type: text/html; charset=UTF-8', false], $output->headers);
+        self::assertSame('Hello World', $output->body);
+
+        $_SERVER['REQUEST_URI'] = '/normalize-array';
+        $output = new FakeHttpOutput();
+        Route::dispatch(new Container(), new ResponseEmitter($output));
+        self::assertSame(200, $output->statusCode);
+        self::assertContains(['Content-Type: application/json', false], $output->headers);
+        self::assertSame('{"ok":true}', $output->body);
+    }
+
+    public function testRouteRejectsUnsupportedResult(): void
+    {
+        $_SERVER['REQUEST_METHOD'] = 'GET';
+        $_SERVER['REQUEST_URI'] = '/normalize-null';
+        $_SERVER['SCRIPT_NAME'] = '/index.php';
+        Route::get('/normalize-null', static function (): void {
+        });
+
+        $this->expectException(RoutingException::class);
+        $this->expectExceptionMessage('must return a Response, string or array.');
+
+        Route::dispatch(new Container(), new ResponseEmitter(new FakeHttpOutput()));
     }
 
     public function testRouteDispatchEmitsBadRequestResponseWithoutTerminating(): void

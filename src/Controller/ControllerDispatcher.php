@@ -5,7 +5,6 @@ namespace Serapha\Controller;
 
 use Serapha\Core\Container;
 use Serapha\Core\Dispatcher;
-use Serapha\Routing\Response;
 
 final class ControllerDispatcher
 {
@@ -16,7 +15,7 @@ final class ControllerDispatcher
         $this->dispatcher = new Dispatcher($container);
     }
 
-    public function dispatch(string $controller, string $method, array $parameters): Response
+    public function dispatch(string $controller, string $method, array $parameters): mixed
     {
         $instance = $this->dispatcher->resolve($controller);
 

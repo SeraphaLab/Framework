@@ -4,7 +4,6 @@ declare(strict_types=1);
 namespace Serapha\Template;
 
 use Serapha\Core\Container;
-use Serapha\Exception\TemplateException;
 use carry0987\Sanite\Sanite;
 use carry0987\Redis\RedisTool;
 use carry0987\Template\Template as TemplateEngine;
@@ -59,30 +58,22 @@ final class Template
     }
 
     /**
-     * Render a template file.
+     * Render one or more templates into a string.
      * @param array $templates
      * @param array $data
-     * @return void
-     * @throws TemplateException
+     * @return string
+     * @throws \carry0987\Template\Exception\TemplateException
      */
-    public function render(array $templates, array $data = []): void
+    public function render(array $templates, array $data = []): string
     {
         $data = $this->setData($data)->getData();
 
-        foreach ($templates as $template) {
-            // Auto add html extension
-            if (!str_ends_with($template, '.html')) {
-                $template .= '.html';
-            }
-            $filepath = $this->template->loadTemplate($template);
-            if (file_exists($filepath)) {
-                // Import array key values as variable names into the current symbol table
-                extract($data);
-                include($filepath);
-            } else {
-                throw new TemplateException('Template file not found: '.$template);
-            }
-        }
+        $templates = array_map(
+            static fn(string $template): string => str_ends_with($template, '.html') ? $template : $template.'.html',
+            $templates
+        );
+
+        return $this->template->render($templates, $data);
     }
 
     /**

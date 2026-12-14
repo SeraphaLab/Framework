@@ -239,7 +239,7 @@ final class Route
     private static function invokeController(string|array|callable $controller, array $params): Response
     {
         if ($controller instanceof Closure) {
-            return call_user_func_array($controller, $params);
+            return self::normalizeResult(call_user_func_array($controller, $params), 'Route closure');
         }
 
         [$controllerName, $action] = self::parseController($controller);
@@ -248,7 +248,32 @@ final class Route
             throw new RoutingException('Controller ['.$controllerName.'] not found');
         }
 
-        return self::$controllerDispatcher->dispatch($controllerName, $action, $params);
+        $result = self::$controllerDispatcher->dispatch($controllerName, $action, $params);
+
+        return self::normalizeResult($result, 'Controller '.$controllerName.'::'.$action);
+    }
+
+    private static function normalizeResult(mixed $result, string $source): Response
+    {
+        if ($result instanceof Response) {
+            return $result;
+        }
+
+        if (is_string($result)) {
+            $response = new Response(200, ['Content-Type' => 'text/html; charset=UTF-8']);
+            $response->getBody()->write($result);
+
+            return $response;
+        }
+
+        if (is_array($result)) {
+            $response = new Response(200, ['Content-Type' => 'application/json']);
+            $response->getBody()->write(json_encode($result, JSON_THROW_ON_ERROR));
+
+            return $response;
+        }
+
+        throw new RoutingException($source.' must return a Response, string or array.');
     }
 
     private static function processMiddleware(Container $container, array $middleware, Request $request, Response $response, callable $next): Response
